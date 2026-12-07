@@ -111,8 +111,8 @@ com a carta. A reconstrução sai do canto `T[5][11] = 103` e sobe:
 | Carta náutica | `T[1][5] = 39 ≠ T[0][5] = 0` | **entra** | 5 − 5 = 0 kg |
 
 Carga ótima: Carta náutica + Tapeçaria persa + Rolo de seda = 39 + 51 + 13 =
-**103 dobrões** em 11 kg. As células douradas da tabela são exatamente as
-linhas em que um item entrou.
+**103 dobrões** em 11 kg. Na tabela, o canto final (a resposta) fica sempre
+dourado; as outras células douradas são as linhas em que um item entrou.
 
 ### Legenda das cores
 
