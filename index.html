@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Porão Cheio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: taverna de porto, debochada e rápida; rodadas curtas, feedback alto.
+   IDEA: o porão de um galeão sendo carregado no cais, com a linha d'água que afunda conforme o peso.
+   PICTURE: o navio em SVG no topo, afundando e enchendo de caixotes; zarpa ao confirmar.
+   COLOUR and TYPE: mar profundo #0d3b4a, madeira #6b3f1f, ouro #f2b632 como acento; Pirata One nos títulos, Rubik no resto.
+   LAYOUT: HUD fino, navio, grade de mercadorias, botão de zarpar fixo embaixo; resultado em folha que sobe. */
+:root{color-scheme:dark;--bg:#0d3b4a;--deep:#082a35;--ink:#f4efe2;--mut:#a9c3c7;--wood:#6b3f1f;--wood2:#8a5530;--gold:#f2b632;--bad:#ff6b4a;--ok:#5fd68e;--card:#114a5c}
+:root[data-theme=light]{color-scheme:light;--bg:#1a6f86;--deep:#125a6e;--card:#1d7d96;--mut:#d3e8ea}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding-bottom:96px}
+h1,h2,.pir{font-family:"Pirata One",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+.wrap{max-width:760px;margin:0 auto;padding:12px max(4vw,14px)}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{font-size:clamp(32px,7vw,44px);color:var(--gold);flex:1}
+.hud{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--deep);border-radius:999px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.chip b{color:var(--gold)}
+.lives span{display:inline-block;width:12px;height:16px;border-radius:3px;background:var(--wood2);margin-left:3px;vertical-align:-2px;box-shadow:inset 0 -3px 0 var(--wood)}
+.lives span.off{opacity:.2}
+.timer{height:8px;background:var(--deep);border-radius:9px;overflow:hidden;margin:10px 0 0}
+.timer i{display:block;height:100%;width:100%;background:var(--gold);transition:width .25s linear}
+.timer.low i{background:var(--bad)}
+.ship{position:relative;height:clamp(170px,38vw,240px);margin-top:6px}
+.ship svg{position:absolute;inset:0;width:100%;height:100%}
+#hull{transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+#boat{transition:transform 1.6s ease-in}
+.sail #boat{transform:translateX(130%)}
+.sinkwarn{position:absolute;left:0;top:4px;font-size:14px;background:var(--deep);padding:6px 10px;border-radius:10px}
+.load{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:4px 0 6px;flex-wrap:wrap}
+.load .big{font-size:28px;font-weight:700}
+.load .big small{font-size:15px;color:var(--mut);font-weight:400}
+.meter{height:14px;background:var(--deep);border-radius:9px;overflow:hidden}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--ok),var(--gold));transition:width .3s}
+.meter.full i{background:var(--bad)}
+.hint{color:var(--mut);font-size:14px;margin:8px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.it{appearance:none;border:2px solid transparent;background:var(--card);color:var(--ink);border-radius:14px;padding:10px;text-align:left;font:inherit;cursor:pointer;display:grid;grid-template-columns:44px 1fr;gap:4px 10px;align-items:center;min-height:76px;transition:transform .12s,border-color .15s,background .15s;box-shadow:0 3px 0 var(--deep)}
+.it:active{transform:translateY(2px);box-shadow:0 1px 0 var(--deep)}
+.it:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.it svg{width:44px;height:44px;grid-row:span 2}
+.it .n{font-weight:500;font-size:15px;line-height:1.2}
+.it .s{font-size:14px;color:var(--mut);white-space:nowrap}
+.it .s b{color:var(--gold);font-weight:700}
+.it.on{border-color:var(--gold);background:#1a5d70}
+.it{position:relative}
+.it.on::after{content:"no porão";position:absolute;top:-9px;right:8px;background:var(--gold);color:#2a1a08;font-size:12px;font-weight:700;padding:1px 8px;border-radius:9px}
+.it.no{animation:shake .35s}
+.it.dim{opacity:.45}
+@keyframes shake{25%{transform:translateX(-6px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px max(4vw,14px) calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+.bar .wrap{padding:0;display:flex;gap:10px}
+.btn{appearance:none;border:0;border-radius:14px;min-height:54px;padding:0 20px;font:700 18px Rubik,sans-serif;cursor:pointer;background:var(--gold);color:#2a1a08;box-shadow:0 4px 0 #a87514;flex:1}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #a87514}
+.btn.ghost{background:var(--deep);color:var(--ink);box-shadow:0 4px 0 #041820;flex:0 0 auto}
+.btn[disabled]{opacity:.5}
+.sheet{position:fixed;inset:0;background:rgba(3,18,24,.6);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.show{display:flex}
+.card{background:var(--deep);width:min(760px,100%);max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px max(4vw,16px) calc(20px + env(safe-area-inset-bottom));animation:up .35s ease-out}
+@keyframes up{from{transform:translateY(40%);opacity:0}}
+.card h2{font-size:clamp(34px,8vw,48px);color:var(--gold);text-wrap:balance}
+.stars{font-size:0;margin:6px 0 10px}
+.stars svg{width:36px;height:36px;margin-right:4px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.cmp div{background:var(--bg);border-radius:14px;padding:10px 12px}
+.cmp small{display:block;color:var(--mut);font-size:13px}
+.cmp b{font-size:26px}
+.pts{font-size:17px;margin:6px 0 12px}
+.pts b{color:var(--gold)}
+.lst{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:6px}
+.lst li{display:flex;justify-content:space-between;gap:8px;background:var(--bg);border-radius:10px;padding:8px 12px;font-size:15px;border-left:5px solid transparent}
+.lst li.both{border-color:var(--ok)}.lst li.miss{border-color:var(--gold)}.lst li.extra{border-color:var(--bad)}
+.lst em{font-style:normal;color:var(--mut);white-space:nowrap;font-size:13px}
+details{margin:8px 0 14px;background:var(--bg);border-radius:12px;padding:10px 12px}
+summary{cursor:pointer;font-weight:500;min-height:28px}
+.scroll{overflow-x:auto}
+table.dp{border-collapse:collapse;font-size:12px;margin-top:8px}
+.dp th,.dp td{padding:3px 5px;text-align:right;border:1px solid #0d3b4a;white-space:nowrap}
+.dp th{color:var(--mut);font-weight:400;background:var(--deep)}
+.dp td.p{background:var(--gold);color:#2a1a08;font-weight:700}
+.dp td.c{background:#1a5d70}
+.small{font-size:14px;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:420px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}.it{grid-template-columns:34px 1fr;padding:8px}.it svg{width:34px;height:34px}.it .n{font-size:14px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-chest" viewBox="0 0 48 48"><rect x="5" y="20" width="38" height="22" rx="3" fill="#7a4521"/><path d="M5 22a19 12 0 0 1 38 0z" fill="#9a5a2c"/><rect x="5" y="20" width="38" height="4" fill="#f2b632"/><rect x="20" y="22" width="8" height="10" rx="2" fill="#f2b632"/><circle cx="24" cy="27" r="1.6" fill="#3a2008"/></symbol>
+ <symbol id="i-barrel" viewBox="0 0 48 48"><ellipse cx="24" cy="24" rx="15" ry="19" fill="#9a5a2c"/><rect x="9" y="13" width="30" height="3" fill="#3d3d3d"/><rect x="9" y="32" width="30" height="3" fill="#3d3d3d"/><path d="M18 6v36M30 6v36" stroke="#7a4521" stroke-width="1.5"/></symbol>
+ <symbol id="i-sack" viewBox="0 0 48 48"><path d="M16 12h16l-3 5c8 4 11 12 10 18-1 6-7 8-15 8s-14-2-15-8c-1-6 2-14 10-18z" fill="#c99a5b"/><path d="M17 12h14" stroke="#7a4521" stroke-width="3"/><circle cx="21" cy="30" r="3" fill="#e0563a"/><circle cx="27" cy="33" r="3" fill="#e0a13a"/></symbol>
+ <symbol id="i-cannon" viewBox="0 0 48 48"><rect x="6" y="16" width="32" height="12" rx="6" transform="rotate(-12 22 22)" fill="#333a40"/><circle cx="38" cy="18" r="4" fill="#111"/><circle cx="18" cy="34" r="8" fill="#7a4521"/><circle cx="18" cy="34" r="3" fill="#3a2008"/></symbol>
+ <symbol id="i-silk" viewBox="0 0 48 48"><rect x="6" y="14" width="30" height="20" rx="4" fill="#c2405f"/><ellipse cx="36" cy="24" rx="6" ry="10" fill="#e06a86"/><ellipse cx="36" cy="24" rx="2" ry="4" fill="#7a1f36"/><path d="M8 20h26M8 28h26" stroke="#f2b632" stroke-width="1.5"/></symbol>
+ <symbol id="i-gem" viewBox="0 0 48 48"><path d="M10 18l8-9h12l8 9-14 22z" fill="#4fc1c6"/><path d="M10 18h28M18 9l6 31 6-31" stroke="#e8fbfb" stroke-width="1.2" fill="none" opacity=".8"/></symbol>
+ <symbol id="i-map" viewBox="0 0 48 48"><path d="M6 10l12 4 12-4 12 4v26l-12-4-12 4-12-4z" fill="#e8d3a0"/><path d="M18 14v26M30 10v26" stroke="#b89a5c"/><path d="M12 32c4-6 10 0 14-6s8-4 10-8" stroke="#a33" stroke-width="2" stroke-dasharray="3 3" fill="none"/><path d="M33 15l4 4m0-4l-4 4" stroke="#a33" stroke-width="2.4"/></symbol>
+ <symbol id="i-crown" viewBox="0 0 48 48"><path d="M7 36l-2-22 10 9 9-13 9 13 10-9-2 22z" fill="#f2b632"/><rect x="7" y="34" width="34" height="6" rx="2" fill="#d1931a"/><circle cx="24" cy="26" r="3" fill="#c2405f"/></symbol>
+ <symbol id="star" viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.4 4.7 1.7 7.2L12 17.8 5.7 21.5l1.7-7.2L2 9.6 9 9z"/></symbol>
+</svg>
+
+<div class="wrap">
+ <header>
+  <h1>Porão Cheio</h1>
+  <div class="hud">
+   <span class="chip">Maré <b id="lv">1</b></span>
+   <span class="chip">Dobrões <b id="sc">0</b></span>
+   <span class="chip">Combo <b id="st">x1</b></span>
+   <span class="chip lives" id="lives" aria-label="vidas"></span>
+  </div>
+ </header>
+ <div class="timer" id="timer"><i id="tbar"></i></div>
+
+ <div class="ship" id="shipbox">
+  <svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMax meet" aria-label="Navio sendo carregado">
+   <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a3240"/><stop offset="1" stop-color="#1a6f86"/></linearGradient></defs>
+   <circle cx="340" cy="40" r="20" fill="#f4efe2" opacity=".85"/>
+   <g id="boat">
+    <g id="hull">
+     <path d="M200 20v110" stroke="#4a2a12" stroke-width="5"/>
+     <path d="M140 30q60 -8 120 0l-6 70h-108z" fill="#f4efe2"/><path d="M140 30q60 -8 120 0l-2 14h-116z" fill="#e2d8c2"/>
+     <path d="M200 6l26 8-26 8z" fill="#111"/><circle cx="210" cy="13" r="2.4" fill="#f4efe2"/>
+     <g id="crates"></g>
+     <path d="M70 120h260l-30 52h-200z" fill="#6b3f1f"/><path d="M70 120h260l-4 8h-252z" fill="#8a5530"/>
+     <path d="M88 146h224" stroke="#4a2a12" stroke-width="2"/>
+     <circle cx="120" cy="136" r="4" fill="#2a1a08"/><circle cx="160" cy="136" r="4" fill="#2a1a08"/><circle cx="240" cy="136" r="4" fill="#2a1a08"/><circle cx="280" cy="136" r="4" fill="#2a1a08"/>
+    </g>
+   </g>
+   <path id="wave" d="M0 160q25-8 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0v40h-400z" fill="#0b4a5e" opacity=".95"/>
+   <path d="M0 170q25-6 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0" stroke="#4fc1c6" stroke-width="2" fill="none" opacity=".5"/>
+  </svg>
+  <div class="sinkwarn" id="warn" hidden>Mais um quilo e afunda</div>
+ </div>
+
+ <div class="load">
+  <div class="big"><span id="w">0</span><small> / <span id="cap">0</span> kg</small></div>
+  <div class="big" style="color:var(--gold)"><span id="v">0</span> <small>dobrões a bordo</small></div>
+ </div>
+ <div class="meter" id="meter"><i id="mbar" style="width:0"></i></div>
+ <p class="hint" id="hint">Toque nas mercadorias pra jogar no porão. O relógio só começa no primeiro toque. Zarpe quando achar que achou a carga mais lucrativa.</p>
+ <div class="grid" id="grid"></div>
+</div>
+
+<div class="bar"><div class="wrap">
+ <button class="btn ghost" id="clear" type="button">Esvaziar</button>
+ <button class="btn" id="go" type="button">Zarpar!</button>
+</div></div>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="rt"><div class="card" id="res"></div></div>
+
+<script src="mochila.js"></script>
+<script>
+{
+const NAMES={chest:["Baú de dobrões","Baú do governador"],barrel:["Barril de rum","Barril de pólvora"],sack:["Saco de especiarias","Saco de café","Fardo de tabaco"],cannon:["Canhão de bronze","Canhão leve"],silk:["Rolo de seda","Tapeçaria persa"],gem:["Esmeraldas","Pérolas negras"],map:["Mapa do tesouro","Carta náutica"],crown:["Coroa roubada","Cálice de ouro"]};
+const KINDS=Object.keys(NAMES);
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let S={lv:1,score:0,streak:0,lives:3,best:store.get("porao-best",0)};
+let R=null,timerId=null,tLeft=0,tMax=0,started=false,busy=false;
+
+/* ---------- Som ---------- */
+let ac=null;
+function tone(f,d=.12,type="square",vol=.08,delay=0){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d)}catch(e){}}
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+const sfx={add:()=>tone(520,.08),rem:()=>tone(300,.08),no:()=>{tone(140,.2,"sawtooth",.1);buzz(80)},win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.18,"triangle",.1,i*.09)),meh:()=>[440,392].forEach((f,i)=>tone(f,.18,"triangle",.08,i*.12)),bad:()=>[300,220,160].forEach((f,i)=>tone(f,.22,"sawtooth",.08,i*.13))};
+
+/* ---------- Mochila 0/1: o algoritmo está em mochila.js ---------- */
+function knap(items,cap){const r=mochila(items,cap);return {best:r.melhorValor,set:r.escolhidos,T:r.tabela,path:r.caminho}}
+function greedy(items,cap){let w=0,v=0;[...items].sort((a,b)=>b.v/b.w-a.v/a.w).forEach(it=>{if(w+it.w<=cap){w+=it.w;v+=it.v}});return v}
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+
+function makeRound(lv){
+ const n=Math.min(4+lv,12),cap=Math.min(8+lv*3,45);
+ let items,k,tries=0;
+ do{
+  const used=new Set();
+  items=Array.from({length:n},()=>{
+   let kind=KINDS[rnd(0,KINDS.length-1)],nm=NAMES[kind][rnd(0,NAMES[kind].length-1)];
+   while(used.has(nm)){kind=KINDS[rnd(0,KINDS.length-1)];nm=NAMES[kind][rnd(0,NAMES[kind].length-1)]}
+   used.add(nm);
+   const w=rnd(1,Math.max(3,Math.round(cap*.45)));
+   return {kind,name:nm,w,v:w*rnd(3,9)+rnd(0,12)};
+  });
+  k=knap(items,cap);tries++;
+ }while(tries<60&&(items.reduce((s,i)=>s+i.w,0)<cap*1.4||(lv>=3&&greedy(items,cap)===k.best)));
+ return {items,cap,k,pick:new Set()};
+}
+
+/* ---------- Tela ---------- */
+const load=()=>{let w=0,v=0;R.pick.forEach(i=>{w+=R.items[i].w;v+=R.items[i].v});return {w,v}};
+function hud(){
+ $("lv").textContent=S.lv;$("sc").textContent=S.score.toLocaleString("pt-BR");$("st").textContent="x"+(1+S.streak*.5).toString().replace(".",",");
+ $("lives").innerHTML="Vidas "+[0,1,2].map(i=>`<span class="${i<S.lives?"":"off"}"></span>`).join("");
+}
+function drawGrid(){
+ const {w}=load();
+ $("grid").innerHTML=R.items.map((it,i)=>{const on=R.pick.has(i),fits=on||w+it.w<=R.cap;
+  return `<button type="button" class="it ${on?"on":""} ${fits?"":"dim"}" data-i="${i}" aria-pressed="${on}"><svg><use href="#i-${it.kind}"/></svg><span class="n">${it.name}</span><span class="s">${it.w} kg · <b>${it.v}</b> d.</span></button>`}).join("");
+ const crates=[...R.pick].map((i,j)=>`<rect x="${92+(j%9)*25}" y="${100-Math.floor(j/9)*18}" width="22" height="18" rx="2" fill="${["#9a5a2c","#7a4521","#b07038"][j%3]}" stroke="#3a2008"/>`).join("");
+ $("crates").innerHTML=crates;
+}
+function update(){
+ const {w,v}=load(),f=w/R.cap;
+ $("w").textContent=w;$("cap").textContent=R.cap;$("v").textContent=v;
+ $("mbar").style.width=Math.min(100,f*100)+"%";$("meter").classList.toggle("full",f>=1);
+ $("hull").style.transform=`translateY(${f*22}px)`;
+ $("warn").hidden=!(f>=.9);$("warn").textContent=f>=1?"Porão lotado":"Quase afundando";
+ drawGrid();
+}
+function tick(){
+ tLeft-=.25;$("tbar").style.width=Math.max(0,tLeft/tMax*100)+"%";$("timer").classList.toggle("low",tLeft<6);
+ if(tLeft<=0){clearInterval(timerId);sail(true)}
+}
+function startTimer(){if(started)return;started=true;timerId=setInterval(tick,250)}
+function newRound(){
+ R=makeRound(S.lv);busy=false;started=false;clearInterval(timerId);
+ tMax=tLeft=Math.max(15,40-S.lv*2);$("tbar").style.width="100%";$("timer").classList.remove("low");
+ document.body.classList.remove("sail");$("sheet").classList.remove("show");hud();update();
+}
+
+$("grid").addEventListener("click",e=>{
+ const b=e.target.closest(".it");if(!b||busy)return;const i=+b.dataset.i;startTimer();
+ if(R.pick.has(i)){R.pick.delete(i);sfx.rem()}
+ else if(load().w+R.items[i].w>R.cap){b.classList.remove("no");void b.offsetWidth;b.classList.add("no");sfx.no();return}
+ else{R.pick.add(i);sfx.add();buzz(15)}
+ update();
+});
+$("clear").addEventListener("click",()=>{if(busy)return;R.pick.clear();sfx.rem();update()});
+$("go").addEventListener("click",()=>{if(!busy)sail(false)});
+
+function sail(timeout){
+ busy=true;clearInterval(timerId);document.body.classList.add("sail");
+ setTimeout(()=>result(timeout),window.matchMedia("(prefers-reduced-motion: reduce)").matches?50:1100);
+}
+function result(timeout){
+ const {v}=load(),best=R.k.best,pct=best?v/best:0;
+ const stars=pct>=1?3:pct>=.9?2:pct>=.8?1:0,mult=1+S.streak*.5;
+ let title,gain=Math.round(v*mult*(stars?1:.3)),bonus=0;
+ if(stars===3){bonus=Math.round(tLeft*10)+100;gain+=bonus;S.streak++;title=["Carga perfeita!","Capitão nato!","Nem a Coroa faria melhor"][rnd(0,2)];sfx.win();buzz([30,40,30])}
+ else if(stars){S.streak=0;title=stars===2?"Quase, marujo":"Dá pra viver disso";sfx.meh()}
+ else{S.streak=0;S.lives--;title=timeout&&v===0?"Dormiu no cais":"Prejuízo, seu rato de porão";sfx.bad();buzz(200)}
+ S.score+=gain;const over=S.lives<=0;
+ if(S.score>S.best){S.best=S.score;store.set("porao-best",S.best)}
+ if(!over&&stars)S.lv++;
+ hud();
+ const rows=R.items.map((it,i)=>{const p=R.pick.has(i),o=R.k.set.has(i);if(!p&&!o)return"";
+  const cls=p&&o?"both":o?"miss":"extra",lab=p&&o?"acertou":o?"faltou levar":"não valia";
+  return `<li class="${cls}"><span>${it.name} <em>${it.w} kg · ${it.v} d.</em></span><em>${lab}</em></li>`}).join("");
+ const ow=[...R.k.set].reduce((s,i)=>s+R.items[i].w,0);
+ $("res").innerHTML=`
+  <h2 id="rt">${over?"Fim da linha, pirata":title}</h2>
+  <div class="stars">${[0,1,2].map(i=>`<svg fill="${i<stars?"#f2b632":"#1a5d70"}"><use href="#star"/></svg>`).join("")}</div>
+  <div class="cmp"><div><small>Sua carga</small><b>${v}</b> d.</div><div><small>Carga ótima (${ow}/${R.cap} kg)</small><b style="color:var(--gold)">${best}</b> d.</div></div>
+  <div class="meter"><i style="width:${Math.round(pct*100)}%"></i></div>
+  <p class="pts">Você pegou <b>${Math.round(pct*100)}%</b> do lucro possível. +<b>${gain}</b> dobrões${bonus?` (bônus de tempo e perfeição ${bonus})`:""}${S.streak>1?`, combo x${(1+S.streak*.5).toString().replace(".",",")} na próxima`:""}.</p>
+  ${rows?`<ul class="lst">${rows}</ul>`:""}
+  <p class="small">Verde: você acertou. Amarelo: o ótimo levava e você não. Vermelho: você levou, mas não compensava.</p>
+  ${dpTable()}
+  ${over?`<p class="pts">Placar final: <b>${S.score}</b> dobrões. Recorde: <b>${S.best}</b>.</p>`:stars?"":`<p class="small">Menos de 80% do ótimo custa uma vida. Restam ${S.lives}.</p>`}
+  <div style="display:flex;gap:10px"><button class="btn" id="next" type="button">${over?"Nova jornada":stars?"Próxima maré":"Tentar outra carga"}</button></div>`;
+ $("sheet").classList.add("show");$("next").focus();
+ $("next").onclick=()=>{if(over)S={lv:1,score:0,streak:0,lives:3,best:S.best};newRound()};
+}
+function dpTable(){
+ const {T,path}=R.k,cap=R.cap,on=new Set(path.map(p=>p[0]+","+p[1]));
+ const head=`<tr><th>item \\ kg</th>${Array.from({length:cap+1},(_,c)=>`<th>${c}</th>`).join("")}</tr>`;
+ const body=T.map((row,i)=>`<tr><th>${i?R.items[i-1].name+" ("+R.items[i-1].w+"kg)":"nenhum"}</th>${row.map((x,c)=>`<td class="${c===cap&&i===T.length-1?"p":on.has(i+","+c)?(R.k.set.has(i-1)?"p":"c"):""}">${x}</td>`).join("")}</tr>`).join("");
+ return `<details><summary>Como o jogo calculou a carga ótima</summary><p class="small">Mochila 0/1 por programação dinâmica: cada célula guarda o melhor lucro usando só os itens até aquela linha com aquele limite de peso. Ou o item fica de fora (valor de cima), ou entra (valor dele + o melhor com o peso que sobra). O caminho destacado volta do canto final e mostra quais itens entraram (em dourado).</p><div class="scroll"><table class="dp">${head}${body}</table></div></details>`;
+}
+newRound();
+}
+</script>
+</body>
+</html>
