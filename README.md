@@ -25,6 +25,8 @@ A cada nível o navio fica maior, aparecem mais mercadorias e o tempo encolhe.
 A partir do nível 3 as cargas são geradas de modo que a estratégia gulosa
 (pegar pela maior razão valor/peso) **não** chega no ótimo.
 
+![Tela do jogo com três mercadorias no porão](docs/jogo.png)
+
 ## Como executar
 
 Não precisa instalar nada: é só abrir o `index.html` no navegador.
@@ -80,6 +82,38 @@ capacidade do navio.
 
 O resultado é a resposta `T[n][W]` e o conjunto de itens que a produz.
 
+### Exemplo de uma rodada
+
+Navio de **11 kg** e cinco mercadorias. A carga abaixo foi montada pegando
+sempre a mercadoria de maior valor por quilo (Rolo de seda, Canhão leve,
+Tapeçaria persa): rende **85 dobrões** e sobram 3 kg, onde a Carta náutica
+(5 kg) não cabe mais.
+
+![Resultado da rodada: 85 de 103 dobrões possíveis](docs/resultado.png)
+
+Ao zarpar, o jogo roda a programação dinâmica e mostra que o ótimo é
+**103 dobrões**, usando os 11 kg. Em "Como o jogo calculou a carga ótima"
+aparece a tabela `T` inteira, calculada pelo `mochila.js`:
+
+![Tabela da programação dinâmica com o caminho da reconstrução](docs/tabela-dp.png)
+
+Cada linha acrescenta uma mercadoria e cada coluna é um limite de peso. Por
+exemplo, `T[2][7] = 60` (Canhão leve, 7 kg) vem de
+`max(T[1][7], 21 + T[1][5]) = max(39, 21 + 39)`: compensa levar o canhão junto
+com a carta. A reconstrução sai do canto `T[5][11] = 103` e sobe:
+
+| Linha | Comparação | Decisão | Capacidade restante |
+|---|---|---|---|
+| Baú de dobrões | `T[5][11] = T[4][11] = 103` | fica no cais | 11 kg |
+| Rolo de seda | `T[4][11] = 103 ≠ T[3][11] = 90` | **entra** | 11 − 1 = 10 kg |
+| Tapeçaria persa | `T[3][10] = 90 ≠ T[2][10] = 60` | **entra** | 10 − 5 = 5 kg |
+| Canhão leve | `T[2][5] = T[1][5] = 39` | fica no cais | 5 kg |
+| Carta náutica | `T[1][5] = 39 ≠ T[0][5] = 0` | **entra** | 5 − 5 = 0 kg |
+
+Carga ótima: Carta náutica + Tapeçaria persa + Rolo de seda = 39 + 51 + 13 =
+**103 dobrões** em 11 kg. As células douradas da tabela são exatamente as
+linhas em que um item entrou.
+
 ### Legenda das cores
 
 - **Verde:** item que você levou e que estava na carga ótima
@@ -93,4 +127,5 @@ O resultado é a resposta `T[n][W]` e o conjunto de itens que a produz.
 index.html   o jogo: tela, níveis, pontuação, sons e a tabela da DP
 mochila.js   algoritmo da mochila 0/1 (programação dinâmica + reconstrução)
 demo.js      roda a DP no terminal numa carga de exemplo e imprime a tabela
+docs/        prints usados neste README
 ```
