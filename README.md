@@ -9,8 +9,6 @@
 
 **Acesse:** https://projeto-de-algoritmos-2026.github.io/G46_Programacao_Dinamica_PA-26.2-/
 
-**Vídeo de apresentação:** _em breve_
-
 ## Sobre
 
 Um jogo pirata em cima do **problema da mochila 0/1**. Cada rodada o cais
